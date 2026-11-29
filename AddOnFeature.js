@@ -2817,7 +2817,7 @@ Setting the table with bowls and chopsticks => Dish Handling | Easy`;
     let verifyTaskRunning = false;
 
     // Thời gian chờ tab Open tasks render.
-    const HTML_TAB_RENDER_DELAY = 900;
+    const HTML_TAB_RENDER_DELAY = 400;
 
     // Thời gian chờ sau khi click Take.
     const HTML_AFTER_TAKE_DELAY = 1500;
