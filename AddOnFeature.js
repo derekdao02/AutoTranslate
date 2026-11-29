@@ -1071,6 +1071,7 @@ Handing a takeaway order directly to a customer => Human Interaction & Handoffs 
 Cutting and shaving hair with scissors => Healthcare & Caregiving | Hard
 Loading clothes into a washing machine => Home Appliance Interaction | Easy
 Diagnosing motorcycle electrical faults => Electronics & Diagnostics | Hard
+Filing nails with a nail drill and filing nails with a file => Tool Use & Technical Manipulation | Hard
 Setting the table with bowls and chopsticks => Dish Handling | Easy`;
 
     // ---------- 04.4a TASK CONTEXT (Site / Environment / Business / Job) ----------
