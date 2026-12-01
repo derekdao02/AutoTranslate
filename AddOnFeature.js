@@ -1631,6 +1631,35 @@ Setting the table with bowls and chopsticks => Dish Handling | Easy`;
     }
 
     // ============================================================
+    // AUTO DEFAULT: ALL EPISODE FLAGS = NO
+    // ============================================================
+    function applyDefaultEpisodeFlags(root = document) {
+        const flags = root.querySelector(
+            '[data-testid="episode-flags"]'
+        );
+
+        if (!flags) return;
+
+        const buttons = flags.querySelectorAll(
+            'button[data-testid$="-no"]'
+        );
+
+        buttons.forEach(btn => {
+            const group = btn.parentElement;
+
+            // Nếu YES hoặc NO đã được chọn thì giữ nguyên
+            const alreadySelected = group?.querySelector(
+                'button[aria-pressed="true"]'
+            );
+
+            if (!alreadySelected && !btn.disabled) {
+                btn.click();
+            }
+        });
+    }
+
+
+    // ============================================================
     // AUTO DEFAULT: Setting = Indoor, Real work = Yes
     // ============================================================
     function applyDefaultEpisodeSettings(root = document) {
@@ -5755,21 +5784,14 @@ Setting the table with bowls and chopsticks => Dish Handling | Easy`;
         if (!headerSection) {
             headerSection = document.createElement('div');
             headerSection.className = isMobile
-                ? 'flex flex-col items-start gap-2 border-b border-tb-border px-3 pb-3 pt-3 w-full'
-                : 'flex items-center justify-between gap-3 border-b border-tb-border px-5 pb-3 pt-4';
+                ? 'flex items-center gap-2 border-b border-tb-border px-3 py-2 w-full'
+                : 'flex items-center justify-between gap-3 border-b border-tb-border px-5 py-2';
 
-            const titleDiv = document.createElement('div');
-            titleDiv.className = isMobile ? 'w-full' : '';
-            titleDiv.innerHTML = `
-            <h2 class="text-sm font-medium text-fg">Task Editor Controls</h2>
-            <p class="mt-0.5 text-2xs text-fg-muted">Automated toolbar for fast segment tagging</p>
-        `;
-            headerSection.appendChild(titleDiv);
             taskContainer.insertBefore(headerSection, taskContainer.firstChild);
         } else {
             headerSection.className = isMobile
-                ? 'flex flex-col items-start gap-2 border-b border-tb-border px-3 pb-3 pt-3 w-full'
-                : 'flex items-center justify-between gap-3 border-b border-tb-border px-5 pb-3 pt-4';
+                ? 'flex items-center gap-2 border-b border-tb-border px-3 py-2 w-full'
+                : 'flex items-center justify-between gap-3 border-b border-tb-border px-5 py-2';
         }
 
         const btnBaseClass = "inline-flex h-7 items-center justify-center gap-1 rounded-md px-2.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 shrink-0";
@@ -6310,6 +6332,288 @@ Setting the table with bowls and chopsticks => Dish Handling | Easy`;
         }
     });
 
+    // ============================================================
+    // EPISODE FLAGS - TOGGLE YES / NO
+    // ============================================================
+    function toggleEpisodeFlag(flag) {
+        const container = document.querySelector(
+            '[data-testid="episode-flags"]'
+        );
+
+        if (!container || flag === 'hands_out_of_frame') return;
+
+        const yes = container.querySelector(
+            `[data-testid="flag-${flag}-yes"]`
+        );
+
+        const no = container.querySelector(
+            `[data-testid="flag-${flag}-no"]`
+        );
+
+        if (!yes || !no) return;
+
+        const isYes =
+            yes.getAttribute('aria-pressed') === 'true';
+
+        const target = isYes ? no : yes;
+
+        if (!target.disabled) {
+            target.click();
+        }
+    }
+
+    // Chỉ đăng ký hotkey một lần
+    if (!window.__TB_FLAG_HOTKEYS_INIT__) {
+        window.__TB_FLAG_HOTKEYS_INIT__ = true;
+
+        const HOTKEY_FLAGS = {
+            F1: 'faces_or_pii',
+            F2: 'locomotion',
+            F3: 'vehicles',
+            F4: 'bystanders'
+        };
+
+        document.addEventListener('keydown', event => {
+            const flag = HOTKEY_FLAGS[event.key];
+
+            if (
+                !flag ||
+                event.repeat ||
+                event.ctrlKey ||
+                event.altKey ||
+                event.shiftKey ||
+                event.metaKey
+            ) return;
+
+            if (!document.querySelector(
+                '[data-testid="episode-flags"]'
+            )) return;
+
+            event.preventDefault();
+            event.stopImmediatePropagation();
+
+            toggleEpisodeFlag(flag);
+        }, true);
+    }
+
+    // ============================================================
+    // EPISODE FLAGS - COMPACT TOOLBAR CHIPS
+    // ============================================================
+    function initEpisodeFlagChips() {
+        if (window.__TB_FLAG_CHIPS_INIT__) return;
+        window.__TB_FLAG_CHIPS_INIT__ = true;
+
+        const FLAGS = [
+            ['F1', 'PII', 'faces_or_pii'],
+            ['F2', 'Moving', 'locomotion'],
+            ['F3', 'Vehicles', 'vehicles'],
+            ['F4', 'People', 'bystanders'],
+            ['', 'Hands', 'hands_out_of_frame']
+        ];
+
+        const STYLE_ID = 'tb-episode-chips-style';
+        const ROW_ID = 'tb-episode-chips';
+
+        if (!document.getElementById(STYLE_ID)) {
+            const style = document.createElement('style');
+            style.id = STYLE_ID;
+            style.textContent = `
+            #${ROW_ID} {
+                display: flex;
+                align-items: center;
+                flex-wrap: nowrap;
+                gap: 6px;
+                min-width: 0;
+                margin: 0;
+                overflow-x: auto;
+                white-space: nowrap;
+                scrollbar-width: none;
+            }
+
+            #${ROW_ID}::-webkit-scrollbar {
+                display: none;
+            }
+
+
+            .tb-flag-label {
+                font-size: 10px;
+                font-weight: 600;
+                color: #7886a3;
+                margin-right: 3px;
+                letter-spacing: .5px;
+            }
+
+            .tb-flag-chip {
+                display: inline-flex;
+                align-items: center;
+                gap: 5px;
+                height: 23px;
+                padding: 0 9px;
+                border: 1px solid #303b55;
+                border-radius: 6px;
+                background: #192238;
+                color: #9ca9c3;
+                font-size: 11px;
+                font-weight: 500;
+                cursor: pointer;
+                transition: background .15s, border-color .15s;
+            }
+
+            .tb-flag-chip:hover:not(:disabled) {
+                background: #26334d;
+            }
+
+            .tb-flag-chip.yes {
+                background: #063d30;
+                border-color: #087f5b;
+                color: #40e0a0;
+            }
+
+            .tb-flag-chip.no {
+                background: #192238;
+                border-color: #303b55;
+                color: #9ca9c3;
+            }
+
+            .tb-flag-chip:disabled {
+                cursor: default;
+                opacity: .8;
+            }
+
+            .tb-flag-key {
+                font-size: 10px;
+                opacity: .7;
+            }
+
+            .tb-flag-value {
+                font-weight: 700;
+            }
+        `;
+            document.head.appendChild(style);
+        }
+
+        function findSubtitle() {
+            return [...document.querySelectorAll('*')]
+                .find(el =>
+                    el.children.length === 0 &&
+                    el.textContent?.trim() ===
+                    'Automated toolbar for fast segment tagging'
+                );
+        }
+
+        function mount() {
+            if (document.getElementById(ROW_ID)) return;
+
+            const toolbar = document.getElementById('tb-helper-toolbar');
+            if (!toolbar) return;
+
+            const header = toolbar.parentElement;
+            if (!header) return;
+
+            const row = document.createElement('div');
+            row.id = ROW_ID;
+
+            const label = document.createElement('span');
+            label.className = 'tb-flag-label';
+            label.textContent = 'EPISODE FLAGS';
+            row.appendChild(label);
+
+            FLAGS.forEach(([key, name, flag]) => {
+                const chip = document.createElement('button');
+                chip.type = 'button';
+                chip.className = 'tb-flag-chip';
+                chip.dataset.flag = flag;
+
+                if (key) {
+                    const shortcut = document.createElement('span');
+                    shortcut.className = 'tb-flag-key';
+                    shortcut.textContent = key;
+                    chip.appendChild(shortcut);
+                }
+
+                const title = document.createElement('span');
+                title.textContent = name;
+                chip.appendChild(title);
+
+                const value = document.createElement('span');
+                value.className = 'tb-flag-value';
+                value.textContent = '--';
+                chip.appendChild(value);
+
+                if (!key) {
+                    chip.disabled = true;
+                } else {
+                    chip.addEventListener('click', () => {
+                        toggleEpisodeFlag(flag);
+                    });
+                }
+
+                row.appendChild(chip);
+            });
+
+            // Đưa Flags lên trước nhóm Fill
+            header.insertBefore(row, toolbar);
+        }
+
+        function sync() {
+            mount();
+
+            const container = document.querySelector(
+                '[data-testid="episode-flags"]'
+            );
+
+            document.querySelectorAll(
+                `#${ROW_ID} .tb-flag-chip`
+            ).forEach(chip => {
+                const flag = chip.dataset.flag;
+
+                const yes = container?.querySelector(
+                    `[data-testid="flag-${flag}-yes"]`
+                );
+
+                const no = container?.querySelector(
+                    `[data-testid="flag-${flag}-no"]`
+                );
+
+                const isYes =
+                    yes?.getAttribute('aria-pressed') === 'true';
+
+                const isNo =
+                    no?.getAttribute('aria-pressed') === 'true';
+
+                const value = isYes ? 'YES' : isNo ? 'NO' : '--';
+
+                chip.classList.toggle('yes', isYes);
+                chip.classList.toggle('no', isNo);
+
+                chip.querySelector('.tb-flag-value').textContent =
+                    value;
+            });
+        }
+
+        // Đồng bộ trạng thái từ các nút gốc
+        let scheduled = false;
+
+        const observer = new MutationObserver(() => {
+            if (scheduled) return;
+            scheduled = true;
+
+            requestAnimationFrame(() => {
+                scheduled = false;
+                sync();
+            });
+        });
+
+        observer.observe(document.body, {
+            subtree: true,
+            childList: true,
+            attributes: true,
+            attributeFilter: ['aria-pressed']
+        });
+
+        sync();
+    }
+
     // ---------------------------------------------------------------------
     // 12.4 - UI REFRESH (debounced observer)
     // ---------------------------------------------------------------------
@@ -6317,6 +6621,9 @@ Setting the table with bowls and chopsticks => Dish Handling | Easy`;
         initTopbarControls();
         injectToolSettingsToUserMenu();
         injectTaskToolbar();
+
+        applyDefaultEpisodeFlags();
+        initEpisodeFlagChips();
     }
 
     let tbUiScheduled = false;
@@ -6413,18 +6720,6 @@ Setting the table with bowls and chopsticks => Dish Handling | Easy`;
             { once: true }
         );
 
-    }
-
-    // Nếu trang load xong rồi thì chạy luôn.
-    // Nếu chưa thì chờ toàn bộ page load xong.
-    if (document.readyState === 'complete') {
-        loadAddOnReport();
-    } else {
-        window.addEventListener(
-            'load',
-            loadAddOnReport,
-            { once: true }
-        );
     }
 
     console.log('✅ Master Tbrain Script (No Tool in Activity) is ready.');
@@ -7264,20 +7559,30 @@ Setting the table with bowls and chopsticks => Dish Handling | Easy`;
 
 
             if (
-                (key !== "q" && key !== "w") ||
+                (key !== "q" && key !== "f") ||
                 event.repeat
             ) {
                 return;
             }
 
 
-            // Không chạy cùng modifier
-            if (
-                event.ctrlKey ||
-                event.altKey ||
-                event.metaKey
-            ) {
+            // Q: chỉ cho phép khi không giữ Ctrl/Alt/Meta
+            // F: cho phép F hoặc Ctrl + Shift + F
+            if (event.altKey || event.metaKey) {
                 return;
+            }
+
+            if (key === "q" && event.ctrlKey) {
+                return;
+            }
+
+            if (key === "f") {
+                const normalF = !event.ctrlKey && !event.shiftKey;
+                const boostedF = event.ctrlKey && event.shiftKey;
+
+                if (!normalF && !boostedF) {
+                    return;
+                }
             }
 
 
@@ -7327,7 +7632,7 @@ Setting the table with bowls and chopsticks => Dish Handling | Easy`;
 
                 await resizeSelectedSegmentStart();
 
-            } else if (key === "w") {
+            } else if (key === "f") {
 
                 await resizeSelectedSegmentEnd();
 
@@ -7392,7 +7697,7 @@ Setting the table with bowls and chopsticks => Dish Handling | Easy`;
 
 
             btnEnd.title =
-                "Set segment End to current timing line — W";
+                "Set segment End to current timing line — F / Ctrl+Shift+F";
         }
 
 
@@ -7585,7 +7890,7 @@ Setting the table with bowls and chopsticks => Dish Handling | Easy`;
 
 
             btnEnd.title =
-                "Set segment End to current timing line — W";
+                "Set segment End to current timing line — F / Ctrl+Shift+F";
 
 
             btnEnd.innerHTML = `
@@ -7611,7 +7916,7 @@ Setting the table with bowls and chopsticks => Dish Handling | Easy`;
         <kbd
             class="rounded bg-elevated px-1 font-mono text-2xs text-fg-faint"
         >
-            W
+            F
         </kbd>
     `;
 
