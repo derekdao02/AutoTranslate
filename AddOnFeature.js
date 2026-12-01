@@ -6484,13 +6484,27 @@ Return ONLY a JSON array, one object per input: {"id":<same id>,"desc":"...","ac
 
         if (!yes || !no) return;
 
-        const isYes =
-            yes.getAttribute('aria-pressed') === 'true';
+        const isYes = yes.getAttribute('aria-pressed') === 'true';
 
         const target = isYes ? no : yes;
 
-        if (!target.disabled) {
-            target.click();
+        if (target.disabled) return;
+
+        target.click();
+
+        // F1 chuyển sang YES -> F4 cũng chuyển sang YES
+        if (flag === 'faces_or_pii' && !isYes) {
+            const peopleYes = container.querySelector(
+                '[data-testid="flag-bystanders-yes"]'
+            );
+
+            if (
+                peopleYes &&
+                !peopleYes.disabled &&
+                peopleYes.getAttribute('aria-pressed') !== 'true'
+            ) {
+                peopleYes.click();
+            }
         }
     }
 
