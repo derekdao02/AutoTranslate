@@ -1081,7 +1081,7 @@ Return ONLY a JSON array, one object per input: {"id":<same id>,"desc":"...","ac
     // AI PROMPT - DYNAMIC SUGGESTIONS
     // ============================================================
 
-    const MAX_PROMPT_SUGGESTIONS = 40;
+    const MAX_PROMPT_SUGGESTIONS = 20;
 
     function normalizePromptSuggestion(item) {
         if (!item || typeof item !== 'object') {
