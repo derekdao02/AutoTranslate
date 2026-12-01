@@ -207,6 +207,42 @@
         }
     }
 
+    // ============================================================
+    // PUBLIC SUGGESTIONS FOR AI PROMPT
+    // ============================================================
+    async function getSuggestions() {
+        const id = taskId();
+        if (!id) return [];
+
+        await loadProfile();
+
+        const started = Date.now();
+
+        while (state.loading && Date.now() - started < 10000) {
+            await wait(50);
+        }
+
+        // Nếu task thay đổi trong lúc tải
+        if (taskId() !== id) {
+            return getSuggestions();
+        }
+
+        if (state.profileId !== id) {
+            await loadProfile();
+        }
+
+        if (state.profileId !== id) return [];
+
+        return state.profile.map(item => ({
+            desc: clean(item.desc),
+            act: clean(item.act),
+            skill: clean(item.skill),
+            difficulty: clean(item.diff),
+            l3: clean(item.l3),
+            uses: Number(item.n) || 0
+        }));
+    }
+
     function setValue(element, value) {
         const proto = element instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
         const setter = Object.getOwnPropertyDescriptor(proto, 'value').set;
@@ -760,6 +796,7 @@
         collect,
         download,
         importRecords,
+        suggestions: getSuggestions,
         stop() { state.stopped = true; },
         data() { return state.records; },
         status() { return { taskId: taskId(), cachedTasks: state.records.length, suggestions: state.profile.length, loading: state.loading, collecting: state.collecting }; },
