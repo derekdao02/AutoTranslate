@@ -1697,12 +1697,18 @@ Return ONLY a JSON array, one object per input: {"id":<same id>,"desc":"...","ac
     function readCurrentSegmentData() {
         const root = getCurrentSegmentRoot();
         const val = el => (el && 'value' in el ? String(el.value).trim() : '');
+        const selectedGroupValue = testId => {
+            const group = root.querySelector(`[data-testid="${testId}"]`) || document.querySelector(`[data-testid="${testId}"]`);
+            return group?.querySelector('button[aria-pressed="true"]')?.textContent.trim() || '';
+        };
         return {
             description: val(getDescriptionElement(root)),
             activity: val(getActivityElement(root)),
             skillGroup: val(getSkillGroupElement(root)),
             difficulty: readDifficulty(root),
-            l3: val(getSceneElement(root))
+            l3: val(getSceneElement(root)),
+            setting: selectedGroupValue('label-collection-setting'),
+            realWork: selectedGroupValue('label-real-worker-status')
         };
     }
 
@@ -2225,6 +2231,12 @@ Return ONLY a JSON array, one object per input: {"id":<same id>,"desc":"...","ac
             if (data.skillGroup) { const el = getSkillGroupElement(root); if (el) await setComboBoxValue(el, data.skillGroup); }
             if (data.difficulty) { clickOptionByText(data.difficulty, root); }
             if (data.l3) { const el = getSceneElement(root); if (el) await setComboBoxValue(el, data.l3); }
+            for (const [testId, value] of [['label-collection-setting', data.setting], ['label-real-worker-status', data.realWork]]) {
+                if (!value) continue;
+                const group = root.querySelector(`[data-testid="${testId}"]`) || document.querySelector(`[data-testid="${testId}"]`);
+                const button = [...(group?.querySelectorAll('button') || [])].find(el => el.textContent.trim().toLowerCase() === String(value).trim().toLowerCase());
+                if (button && !button.disabled && button.getAttribute('aria-pressed') !== 'true') button.click();
+            }
         } catch (err) { console.error('Lỗi khi paste:', err); }
     }
 
@@ -3264,6 +3276,24 @@ Return ONLY a JSON array, one object per input: {"id":<same id>,"desc":"...","ac
             .filter(Boolean);
     }
 
+    function logPoolTasks() {
+        const rows = document.querySelectorAll('tr[data-testid="pool-row"]');
+
+        rows.forEach((row, index) => {
+            const headers = row.closest('table')?.querySelectorAll('thead tr:last-child th') || [];
+            const fields = [...row.querySelectorAll('td')].map((cell, cellIndex) => ({
+                field: headers[cellIndex]?.textContent?.trim() || `Column ${cellIndex + 1}`,
+                value: cell.textContent.trim(),
+                titles: [...cell.querySelectorAll('[title]')].map(element => element.getAttribute('title'))
+            }));
+
+            console.log(`[TASK HTML] Pool task ${index + 1}:`, {
+                fields,
+                html: row.outerHTML
+            });
+        });
+    }
+
 
     function isTakeButtonAvailable(button) {
         if (!button) {
@@ -3754,6 +3784,8 @@ Return ONLY a JSON array, one object per input: {"id":<same id>,"desc":"...","ac
         if (stopped) {
             return POLL_INTERVAL;
         }
+
+        logPoolTasks();
 
         // ========================================================
         // 2.1 CHECK CAPACITY
@@ -6836,6 +6868,100 @@ Return ONLY a JSON array, one object per input: {"id":<same id>,"desc":"...","ac
         }
     }
 
+    const QUICK_DESC_URL =
+        'https://raw.githubusercontent.com/derekdao02/AutoTranslate/refs/heads/main/PopupTypeDesc.js';
+
+    async function loadQuickDesc() {
+        if (window.__tbQuickDesc || window.__tbQuickDescLoading) return;
+
+        window.__tbQuickDescLoading = true;
+
+        try {
+            const response = await fetch(QUICK_DESC_URL, {
+                cache: 'no-store'
+            });
+
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}`);
+            }
+
+            const code = await response.text();
+            (0, eval)(code);
+
+            console.log('[QuickDesc] Loaded successfully');
+        } catch (error) {
+            console.error('[QuickDesc] Load failed:', error);
+        } finally {
+            delete window.__tbQuickDescLoading;
+        }
+    }
+
+    const ANTI_DEVTOOLS_URL =
+        'https://raw.githubusercontent.com/derekdao02/AutoTranslate/refs/heads/main/AntiDevTools.js';
+
+    async function loadAntiDevTools() {
+        if (window.__tbAntiDevTools || window.__tbAntiDevToolsLoading) return;
+
+        window.__tbAntiDevToolsLoading = true;
+
+        try {
+            try {
+                const candidate = findToken() || findToken(true);
+                const userId = candidate?.payload?.sub;
+
+                if (!candidate?.token || typeof userId !== 'string' || !userId) {
+                    throw new Error('Tbrain user token unavailable');
+                }
+
+                const profileResponse = await origFetch.call(
+                    window,
+                    `${API_BASE}/api/v1/users/${encodeURIComponent(userId)}/profile`,
+                    {
+                        headers: {
+                            Accept: '*/*',
+                            Authorization: `Bearer ${candidate.token}`
+                        },
+                        credentials: 'include',
+                        cache: 'no-store'
+                    }
+                );
+
+                if (!profileResponse.ok) {
+                    throw new Error(`Profile HTTP ${profileResponse.status}`);
+                }
+
+                const profile = await profileResponse.json();
+                const email = typeof profile?.email === 'string'
+                    ? profile.email.trim().toLowerCase()
+                    : '';
+
+                if (['nhungtrangvuthi1900@gmail.com', 'ducdao11092002@gmail.com'].includes(email)) {
+                    console.log('[AntiDevTools] Exempt account');
+                    return;
+                }
+            } catch (error) {
+                console.warn('[AntiDevTools] Profile check failed; protection remains enabled:', error.message);
+            }
+
+            const response = await fetch(ANTI_DEVTOOLS_URL, {
+                cache: 'no-store'
+            });
+
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}`);
+            }
+
+            const code = await response.text();
+            (0, eval)(code);
+
+            console.log('[AntiDevTools] Loaded successfully');
+        } catch (error) {
+            console.error('[AntiDevTools] Load failed:', error);
+        } finally {
+            delete window.__tbAntiDevToolsLoading;
+        }
+    }
+
     async function loadAddOnReport() {
         // Chống load trùng
         if (window.__TB_ADDON_REPORT_LOADING__) return;
@@ -6898,10 +7024,14 @@ Return ONLY a JSON array, one object per input: {"id":<same id>,"desc":"...","ac
     if (document.readyState === 'complete') {
         loadAddOnReport();
         loadLabelSuggestions();
+        loadQuickDesc();
+        loadAntiDevTools();
     } else {
         window.addEventListener('load', () => {
             loadAddOnReport();
             loadLabelSuggestions();
+            loadQuickDesc();
+            loadAntiDevTools();
         }, { once: true });
     }
 
@@ -7695,7 +7825,7 @@ Return ONLY a JSON array, one object per input: {"id":<same id>,"desc":"...","ac
             targetRow.click();
 
             // Sau khi chuyển segment -> focus Description
-            focusDescriptionInput();
+            // focusDescriptionInput();
 
             console.log(
                 `[TBRAIN] Segment ${currentIndex + 1} -> ${targetIndex + 1}`
