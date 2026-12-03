@@ -16,7 +16,7 @@
     const norm = value => clean(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\u0111/g, 'd').replace(/[^a-z0-9]+/g, ' ').trim();
     const tokens = value => norm(value).split(' ').filter(token => token.length > 1 && !STOP.has(token));
     const taskId = () => (location.pathname.match(/\/tasks\/([a-zA-Z0-9-]+)/) || [])[1] || '';
-    const state = { records: [], profile: [], profileId: '', loading: false, collecting: false, stopped: false, anchor: null, items: [], active: -1, dismissed: null, recent: new Set(), generation: 0, showAll: false, applying: false };
+    const state = { records: [], profile: [], profileId: '', loading: false, collecting: false, stopped: false, anchor: null, items: [], active: -1, dismissed: null, recent: new Set(), generation: 0, showAll: false, applying: false, popupEnabled: true };
 
     function findToken() {
         const candidates = [];
@@ -524,7 +524,7 @@
     }
 
     function open(element, all = false) {
-        if (!element || element.disabled || element.readOnly) return;
+        if (!state.popupEnabled || !element || element.disabled || element.readOnly) return;
         if (state.profileId !== taskId()) state.profile = [];
         state.anchor = element;
         state.active = -1;
@@ -548,7 +548,7 @@
         else { state.active = -1; render(); }
     }
     function onKey(event) {
-        if (!event.target.matches || !event.target.matches(DESC)) return;
+        if (!state.popupEnabled || !event.target.matches || !event.target.matches(DESC)) return;
         if (event.altKey && event.key === 'ArrowDown') { event.preventDefault(); state.dismissed = null; open(event.target, true); return; }
         if (pop.hidden || event.target !== state.anchor || event.isComposing) return;
         if (event.key === 'Escape') { event.preventDefault(); state.dismissed = event.target; close(); }
@@ -562,6 +562,45 @@
         } else if (event.key === 'Enter' && !event.shiftKey && !event.ctrlKey && !event.altKey && state.active >= 0) {
             event.preventDefault();
             void pick(state.active);
+        }
+    }
+
+    let pendingEpisodeDelete = null;
+
+    function resetEpisodeDelete() { pendingEpisodeDelete = null; }
+
+    function onEpisodeDeleteKey(event) {
+        if (event.key !== 'Delete') {
+            resetEpisodeDelete();
+            return;
+        }
+
+        const target = event.target;
+        if (event.ctrlKey || event.altKey || event.shiftKey || event.metaKey || event.isComposing ||
+            target.isContentEditable || target.closest?.('input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="textbox"]')) {
+            resetEpisodeDelete();
+            return;
+        }
+
+        const selected = document.querySelector('[data-testid="episode-index"] [data-testid^="episode-index-row-"][aria-current="true"]');
+        const deleteButton = selected?.closest('li')?.querySelector('[data-testid^="episode-row-delete-"]');
+        if (!selected || !deleteButton || deleteButton.disabled) {
+            resetEpisodeDelete();
+            return;
+        }
+
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        if (event.repeat) return;
+
+        const now = Date.now();
+        if (pendingEpisodeDelete && pendingEpisodeDelete.selected === selected &&
+            pendingEpisodeDelete.deleteButton === deleteButton && pendingEpisodeDelete.taskId === taskId() &&
+            now - pendingEpisodeDelete.time <= 800) {
+            resetEpisodeDelete();
+            deleteButton.click();
+        } else {
+            pendingEpisodeDelete = { selected, deleteButton, taskId: taskId(), time: now };
         }
     }
 
@@ -715,7 +754,30 @@
     `;
     document.head.appendChild(menuStyle);
 
+    const popupToggle = document.createElement('button');
+    popupToggle.id = 'tb-label-suggest-toggle';
+    popupToggle.type = 'button';
+    popupToggle.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0;display:block"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.8 0"/></svg><span class="tb-txt">Suggest</span>';
+    function updatePopupToggle() {
+        popupToggle.setAttribute('aria-pressed', String(state.popupEnabled));
+        popupToggle.title = state.popupEnabled ? 'Tắt suggestion popup' : 'Bật suggestion popup';
+        popupToggle.style.backgroundColor = state.popupEnabled ? '#059669' : '#64748b';
+    }
+    popupToggle.addEventListener('click', () => {
+        state.popupEnabled = !state.popupEnabled;
+        if (!state.popupEnabled) close();
+        updatePopupToggle();
+    });
+    updatePopupToggle();
+
     function syncMenu() {
+        const paste = document.getElementById('tb-inject-paste');
+        if (paste && paste.parentElement && popupToggle.previousElementSibling !== paste.parentElement) {
+            popupToggle.className = paste.className + ' rounded-md h-7';
+            popupToggle.style.cssText = 'cursor: pointer; height: 28px;';
+            updatePopupToggle();
+            paste.parentElement.after(popupToggle);
+        }
         const menu = document.querySelector('[data-testid="user-menu"]');
         const logout = menu && menu.querySelector('[data-testid="user-menu-logout"]');
         if (!logout || logout.parentElement !== menu) return;
@@ -790,6 +852,9 @@
     });
     document.addEventListener('input', onInput, true);
     document.addEventListener('keydown', onKey, true);
+    document.addEventListener('keydown', onEpisodeDeleteKey, true);
+    document.addEventListener('pointerdown', resetEpisodeDelete, true);
+    window.addEventListener('blur', resetEpisodeDelete);
     window.addEventListener('resize', position);
     window.addEventListener('scroll', position, true);
     window.tbLabelTool = {
@@ -820,10 +885,14 @@
             suggestionFocusObserver.disconnect();
             document.removeEventListener('input', onInput, true);
             document.removeEventListener('keydown', onKey, true);
+            document.removeEventListener('keydown', onEpisodeDeleteKey, true);
+            document.removeEventListener('pointerdown', resetEpisodeDelete, true);
+            window.removeEventListener('blur', resetEpisodeDelete);
             window.removeEventListener('resize', position);
             window.removeEventListener('scroll', position, true);
             menuObserver.disconnect();
             document.getElementById('tb-label-tool-menu')?.remove();
+            popupToggle.remove();
             menuStyle.remove();
             suggestStyle.remove();
             pop.remove();
